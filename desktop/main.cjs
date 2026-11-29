@@ -3,7 +3,13 @@ const { fileURLToPath, pathToFileURL } = require("node:url");
 const path = require("node:path");
 const { createPlanner } = require("./core.cjs");
 const { createGeminiPlanner } = require("./gemini.cjs");
-const { createGeminiKeyStore } = require("./secrets.cjs");
+const { createMistralPlanner } = require("./mistral.cjs");
+const { createProviderKeyStore } = require("./secrets.cjs");
+
+const providerConfig = Object.freeze({
+  gemini: { label: "Gemini", keyPage: "https://aistudio.google.com/api-keys" },
+  mistral: { label: "Mistral", keyPage: "https://console.mistral.ai/api-keys/" },
+});
 
 const isDevelopment = !app.isPackaged && Boolean(process.env.NEXROUTE_DEV_URL);
 const devUrl = isDevelopment ? new URL(process.env.NEXROUTE_DEV_URL) : null;
@@ -11,7 +17,8 @@ const appHtmlPath = path.resolve(app.getAppPath(), "dist/index.html");
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 let mainWindow;
 let planner;
-let geminiKeyStore;
+let providerKeyStores;
+let aiPlanners;
 
 if (isDevelopment && (devUrl.origin !== "http://127.0.0.1:5173" || devUrl.pathname !== "/")) {
   throw new Error("NexRoute development renderer must use its local Vite origin.");
@@ -67,31 +74,51 @@ function registerHandlers() {
     if (!input || typeof input !== "object" || Array.isArray(input)) {
       throw new Error("Project brief is invalid.");
     }
-    return planner.createPlan(input.idea, input.daysAvailable);
+    if (typeof input.provider !== "string" || !Object.hasOwn(providerConfig, input.provider)) {
+      throw new Error("Choose a supported AI provider.");
+    }
+    return planner.createPlan(input.idea, input.daysAvailable, input.provider);
   });
   ipcMain.handle("plans:delete", (event, planId) => {
     assertTrustedSender(event);
     return planner.deletePlan(planId);
   });
-  ipcMain.handle("gemini:status", async (event) => {
+  ipcMain.handle("providers:status", async (event) => {
     assertTrustedSender(event);
-    return { configured: Boolean(await geminiKeyStore.get()) };
-  });
-  ipcMain.handle("gemini:key-save", (event, input) => {
-    assertTrustedSender(event);
-    if (!input || typeof input !== "object" || Array.isArray(input) || input.consent !== true) {
-      throw new Error("Review and accept the Gemini free-tier data notice before saving a key.");
+    const statuses = {};
+    for (const [provider, store] of Object.entries(providerKeyStores)) {
+      statuses[provider] = { configured: Boolean(await store.get()) };
     }
-    return geminiKeyStore.save(input.apiKey).then(() => ({ configured: true }));
+    return statuses;
   });
-  ipcMain.handle("gemini:key-remove", async (event) => {
+  ipcMain.handle("providers:key-save", (event, input) => {
     assertTrustedSender(event);
-    await geminiKeyStore.remove();
+    if (
+      !input ||
+      typeof input !== "object" ||
+      Array.isArray(input) ||
+      input.consent !== true ||
+      typeof input.provider !== "string" ||
+      !Object.hasOwn(providerConfig, input.provider)
+    ) {
+      throw new Error("Choose a supported provider and accept its data-use notice before saving a key.");
+    }
+    return providerKeyStores[input.provider].save(input.apiKey).then(() => ({ configured: true }));
+  });
+  ipcMain.handle("providers:key-remove", async (event, provider) => {
+    assertTrustedSender(event);
+    if (typeof provider !== "string" || !Object.hasOwn(providerConfig, provider)) {
+      throw new Error("Choose a supported AI provider.");
+    }
+    await providerKeyStores[provider].remove();
     return { configured: false };
   });
-  ipcMain.handle("gemini:open-key-page", (event) => {
+  ipcMain.handle("providers:open-key-page", (event, provider) => {
     assertTrustedSender(event);
-    return shell.openExternal("https://aistudio.google.com/api-keys");
+    if (typeof provider !== "string" || !Object.hasOwn(providerConfig, provider)) {
+      throw new Error("Choose a supported AI provider.");
+    }
+    return shell.openExternal(providerConfig[provider].keyPage);
   });
 }
 
@@ -139,13 +166,26 @@ app.whenReady().then(() => {
     callback(false);
   });
 
-  geminiKeyStore = createGeminiKeyStore({
-    safeStorage,
-    storePath: path.join(app.getPath("userData"), "gemini-api-key.json"),
-  });
+  const userDataPath = app.getPath("userData");
+  providerKeyStores = {
+    gemini: createProviderKeyStore({
+      safeStorage,
+      storePath: path.join(userDataPath, "gemini-api-key.json"),
+      providerName: "Gemini",
+    }),
+    mistral: createProviderKeyStore({
+      safeStorage,
+      storePath: path.join(userDataPath, "mistral-api-key.json"),
+      providerName: "Mistral",
+    }),
+  };
+  aiPlanners = {
+    gemini: createGeminiPlanner({ getApiKey: () => providerKeyStores.gemini.get() }),
+    mistral: createMistralPlanner({ getApiKey: () => providerKeyStores.mistral.get() }),
+  };
   planner = createPlanner({
     storePath: path.join(app.getPath("userData"), "plans.json"),
-    aiGenerator: createGeminiPlanner({ getApiKey: () => geminiKeyStore.get() }),
+    aiGenerator: (idea, daysAvailable, provider) => aiPlanners[provider](idea, daysAvailable),
   });
   registerHandlers();
   createMainWindow();

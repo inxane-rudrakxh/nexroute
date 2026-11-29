@@ -60,8 +60,30 @@ test("rejects unsafe or incomplete Gemini output", async () => {
 test("reports free-tier rate limits without leaking provider response details", async () => {
   const generate = createGeminiPlanner({
     getApiKey: async () => "AIza-test-secret-key-123456789",
-    fetchImpl: async () => ({ ok: false, status: 429 }),
+    fetchImpl: async () => ({ ok: false, status: 429, text: async () => "" }),
   });
 
   await assert.rejects(generate("Build a finance tracker", 5), /free-tier rate limit/);
+});
+
+test("explains when a non-Gemini key is submitted to the Gemini API", async () => {
+  const generate = createGeminiPlanner({
+    getApiKey: async () => "mistral-test-secret-key-123456789",
+    fetchImpl: async () => ({
+      ok: false,
+      status: 400,
+      text: async () => JSON.stringify({
+        error: { status: "INVALID_ARGUMENT", message: "API_KEY_INVALID: API key not valid. secret details" },
+      }),
+    }),
+  });
+
+  await assert.rejects(
+    generate("Build a music app", 5),
+    (error) => {
+      assert.match(error.message, /Google AI Studio Gemini key/);
+      assert.doesNotMatch(error.message, /secret details|mistral-test-secret/);
+      return true;
+    },
+  );
 });

@@ -205,9 +205,9 @@ function createPlanner({ storePath, aiGenerator }) {
       return { plans, removedDemoPlans };
     },
 
-    async createPlan(idea, daysAvailable) {
+    async createPlan(idea, daysAvailable, provider = "gemini") {
       const cleanIdea = validateInput(idea, daysAvailable);
-      const aiPlan = normalizeAiPlan(await aiGenerator(cleanIdea, daysAvailable));
+      const aiPlan = normalizeAiPlan(await aiGenerator(cleanIdea, daysAvailable, provider));
 
       const plan = {
         id: randomUUID(),

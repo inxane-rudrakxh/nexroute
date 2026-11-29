@@ -66,6 +66,19 @@ test("does not save a plan when the configured AI provider fails", async (t) => 
   assert.deepEqual((await planner.getPlans()).plans, []);
 });
 
+test("passes the selected provider through to the AI planner", async (t) => {
+  let selectedProvider;
+  const { planner } = await createTemporaryPlanner(t, async (_idea, _daysAvailable, provider) => {
+    selectedProvider = provider;
+    return { ...aiPlan, provider: "Mistral AI", model: "mistral-small-latest" };
+  });
+
+  const created = await planner.createPlan("Build a study planner", 5, "mistral");
+  assert.equal(selectedProvider, "mistral");
+  assert.equal(created.aiPlan.provider, "Mistral AI");
+  assert.equal(created.aiPlan.model, "mistral-small-latest");
+});
+
 test("stores only the supported roadmap fields from provider responses", async (t) => {
   const providerResponse = {
     ...aiPlan,

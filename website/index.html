@@ -10,7 +10,7 @@
     />
     <meta
       name="description"
-      content="NexRoute turns a project brief into a Gemini-generated roadmap and keeps saved plans on your device."
+      content="NexRoute turns a project brief into an AI-generated roadmap with Google Gemini or Mistral and keeps saved plans on your device."
     />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="stylesheet" href="./styles.css" />
@@ -41,14 +41,14 @@
           <div class="overline"><span class="status-dot"></span> A LOCAL-FIRST AI PROJECT PLANNER</div>
           <h1>From brief<br /><span>to real roadmap.</span></h1>
           <p class="hero-lede">
-            Get a practical, Gemini-generated plan for the work ahead. Your roadmap stays on your device;
+            Get a practical, AI-generated plan for the work ahead with Gemini or Mistral. Your roadmap stays on your device;
             your brief goes to Google only when you ask for a plan.
           </p>
           <div class="hero-actions">
             <a class="button button-primary" href="#download">Get the desktop app <span aria-hidden="true">↗</span></a>
             <a class="button button-quiet" href="#how-it-works">See how it works <span aria-hidden="true">↓</span></a>
           </div>
-          <div class="hero-footnote"><span class="platform-mark">⌘</span> Windows, macOS &amp; Linux <i></i> Gemini API <i></i> Local plan storage</div>
+          <div class="hero-footnote"><span class="platform-mark">⌘</span> Windows, macOS &amp; Linux <i></i> Gemini + Mistral APIs <i></i> Local plan storage</div>
         </div>
 
         <div class="scene-panel">
@@ -69,7 +69,7 @@
               <button class="scene-node node-brief" type="button" data-scene-step="brief" data-title="Project brief" data-description="Your brief stays local until you submit a request to generate a roadmap." aria-pressed="true">
                 <span class="node-symbol">01</span><span class="node-copy"><small>INPUT</small><strong>Project brief</strong></span>
               </button>
-              <button class="scene-node node-gemini is-active" type="button" data-scene-step="gemini" data-title="Google Gemini" data-description="Gemini processes the brief through your saved API key when you choose Generate." aria-pressed="false">
+              <button class="scene-node node-gemini is-active" type="button" data-scene-step="gemini" data-title="Google Gemini" data-description="When selected, Gemini processes the brief through your saved API key after you choose Generate." aria-pressed="false">
                 <span class="node-symbol gemini-symbol">G</span><span class="node-copy"><small>AI PROVIDER</small><strong>Gemini</strong></span>
               </button>
               <button class="scene-node node-roadmap" type="button" data-scene-step="roadmap" data-title="Validated roadmap" data-description="NexRoute checks the response structure and shows the ordered tasks, priorities, and AI time estimates." aria-pressed="false">
@@ -90,7 +90,7 @@
 
       <section class="trust-strip">
         <div class="wrap trust-items">
-          <span><i class="trust-icon">01</i> Gemini-powered planning</span>
+          <span><i class="trust-icon">01</i> Multi-provider AI planning</span>
           <span><i class="trust-icon">02</i> No simulated quotas</span>
           <span><i class="trust-icon">03</i> Plans stored locally</span>
         </div>
@@ -101,7 +101,7 @@
           <div class="provider-copy">
             <div class="overline muted">A WIDER AI LANDSCAPE</div>
             <h2>Many models.<br /><span>One honest integration.</span></h2>
-            <p>This animated provider cloud is a visual showcase, not a list of connected services. NexRoute currently sends roadmap requests to Google Gemini only.</p>
+            <p>This animated provider cloud is a visual showcase. NexRoute currently supports real roadmap requests through Google Gemini and Mistral AI; connect your own provider key in the desktop app.</p>
             <span class="showcase-note"><i class="status-dot"></i> VISUAL SHOWCASE · GEMINI BACKEND</span>
           </div>
           <div class="provider-stage" aria-hidden="true">
@@ -138,7 +138,7 @@
         </div>
         <div class="steps-grid">
           <article class="step-card"><span class="step-index">01 / DESCRIBE</span><div class="step-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M5 10h10M5 15h14M5 20h8"/></svg></div><h3>Start with your outcome</h3><p>Describe what you want to build and set a target deadline. NexRoute sends this brief only when you choose to generate.</p></article>
-          <article class="step-card"><span class="step-index">02 / GENERATE</span><div class="step-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2 6 6 3-6 2-2 7-2-7-6-2 6-3 2-6Z"/></svg></div><h3>Use Google Gemini</h3><p>Your encrypted API key stays in the desktop app. Google receives the brief and deadline for the actual roadmap request.</p></article>
+          <article class="step-card"><span class="step-index">02 / GENERATE</span><div class="step-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2 6 6 3-6 2-2 7-2-7-6-2 6-3 2-6Z"/></svg></div><h3>Choose Gemini or Mistral</h3><p>Your encrypted provider key stays in the desktop app. Only the provider you select receives the brief and deadline when you generate.</p></article>
           <article class="step-card"><span class="step-index">03 / REVIEW</span><div class="step-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/><path d="M20 12v7H4V5h11"/></svg></div><h3>Keep the plan close</h3><p>Review the ordered tasks and AI-generated estimates, then return to saved plans stored on your device.</p></article>
         </div>
       </section>
@@ -148,7 +148,7 @@
           <div><div class="overline muted">BUILT FOR CONTROL</div><h2>Honest about what’s real.<br /><span>Private by default.</span></h2></div>
           <div class="principle-list">
             <article><span>01</span><div><h3>No invented provider limits</h3><p>NexRoute does not fetch account quota or usage data, so it displays no balances, usage percentages, reset schedules, or token forecasts.</p></div></article>
-            <article><span>02</span><div><h3>You choose when to send a brief</h3><p>The app sends a project brief to Google only when you generate a roadmap. Google's free-tier data-use rules and any billing settings still apply.</p></div></article>
+            <article><span>02</span><div><h3>You choose when to send a brief</h3><p>The app sends a project brief to Google or Mistral only when you generate a roadmap. The selected provider's data-use and billing terms apply.</p></div></article>
             <article><span>03</span><div><h3>Roadmaps remain on your device</h3><p>Keys are encrypted using the operating system's credential store. Plans are saved locally; NexRoute has no hosted account, sync, or analytics service.</p></div></article>
           </div>
         </div>

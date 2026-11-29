@@ -60,7 +60,23 @@ function validateAiPlan(plan) {
   );
 }
 
-function providerError(status) {
+function providerError(status, responseText = "") {
+  let providerMessage = "";
+  let providerStatus = "";
+  try {
+    const payload = JSON.parse(responseText);
+    if (typeof payload.error?.message === "string") providerMessage = payload.error.message;
+    if (typeof payload.error?.status === "string") providerStatus = payload.error.status;
+  } catch {
+    // Error details are used only to choose a safe, actionable message below.
+  }
+
+  if (
+    status === 400 &&
+    /API_KEY_INVALID|API key not valid|invalid API key/i.test(`${providerStatus} ${providerMessage}`)
+  ) {
+    return "This key was not accepted by Gemini. Use a Google AI Studio Gemini key; Mistral keys are not interchangeable.";
+  }
   if (status === 401 || status === 403) {
     return "Gemini rejected the API key. Check that the key is valid and Gemini API access is enabled.";
   }
@@ -68,7 +84,10 @@ function providerError(status) {
     return "Gemini's free-tier rate limit was reached. Try again later or check your Google AI Studio limits.";
   }
   if (status === 400) {
-    return "Gemini could not process this brief. Try shortening or rephrasing it.";
+    return "Gemini rejected the request settings (HTTP 400). The brief may be valid; check that the Gemini API is enabled and retry.";
+  }
+  if (status === 404) {
+    return "The configured Gemini model is unavailable for this API key. Check the model access in Google AI Studio.";
   }
   return `Gemini could not create a plan (HTTP ${status}). Try again later.`;
 }
@@ -130,7 +149,15 @@ function createGeminiPlanner({ getApiKey, fetchImpl = globalThis.fetch }) {
       clearTimeout(timeout);
     }
 
-    if (!response.ok) throw new Error(providerError(response.status));
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(
+        providerError(
+          response.status,
+          Buffer.byteLength(errorText, "utf8") <= MAX_RESPONSE_BYTES ? errorText : "",
+        ),
+      );
+    }
 
     const responseText = await response.text();
     if (Buffer.byteLength(responseText, "utf8") > MAX_RESPONSE_BYTES) {

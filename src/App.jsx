@@ -6,6 +6,11 @@ const navigation = [
   { id: "settings", label: "Settings", icon: "spark" },
 ];
 
+const providerOptions = {
+  gemini: { label: "Google Gemini", model: "Gemini 3.8 Flash" },
+  mistral: { label: "Mistral AI", model: "mistral-small-latest" },
+};
+
 function Icon({ name, size = 17 }) {
   const common = {
     width: size,
@@ -34,6 +39,7 @@ function Icon({ name, size = 17 }) {
 function App() {
   const [activeView, setActiveView] = useState("overview");
   const [theme, setTheme] = useState(() => localStorage.getItem("nexroute-theme") === "light" ? "light" : "dark");
+  const [selectedProvider, setSelectedProvider] = useState("gemini");
   const [idea, setIdea] = useState("");
   const [daysAvailable, setDaysAvailable] = useState(5);
   const [plans, setPlans] = useState([]);
@@ -41,7 +47,10 @@ function App() {
   const [initializing, setInitializing] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [providerStatus, setProviderStatus] = useState({ configured: false });
+  const [providerStatuses, setProviderStatuses] = useState({
+    gemini: { configured: false },
+    mistral: { configured: false },
+  });
   const [providerLoading, setProviderLoading] = useState(true);
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
@@ -55,6 +64,8 @@ function App() {
     [plans, selectedId],
   );
   const selectedTaskCount = selectedPlan?.aiPlan.tasks.length ?? 0;
+  const providerStatus = providerStatuses[selectedProvider] ?? { configured: false };
+  const providerLabel = providerOptions[selectedProvider].label;
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -76,7 +87,7 @@ function App() {
         setSelectedId(savedPlans[0]?.id ?? null);
         if (removedDemoPlans > 0) {
           setMigrationNotice(
-            `${removedDemoPlans} old demo-only plan${removedDemoPlans === 1 ? " was" : "s were"} removed. Real Gemini roadmaps were kept.`,
+            `${removedDemoPlans} old demo-only plan${removedDemoPlans === 1 ? " was" : "s were"} removed. Real AI roadmaps were kept.`,
           );
         }
       })
@@ -86,12 +97,12 @@ function App() {
       .finally(() => {
         if (active) setInitializing(false);
       });
-    window.nexroute.getGeminiStatus()
-      .then((status) => {
-        if (active) setProviderStatus(status);
+    window.nexroute.getProviderStatuses()
+      .then((statuses) => {
+        if (active) setProviderStatuses(statuses);
       })
       .catch((requestError) => {
-        if (active) setProviderError(requestError.message ?? "Could not read Gemini settings.");
+        if (active) setProviderError(requestError.message ?? "Could not read AI provider settings.");
       })
       .finally(() => {
         if (active) setProviderLoading(false);
@@ -104,7 +115,7 @@ function App() {
     setLoading(true);
     setError("");
     try {
-      const result = await window.nexroute.createPlan({ idea, daysAvailable });
+      const result = await window.nexroute.createPlan({ idea, daysAvailable, provider: selectedProvider });
       setPlans((current) => [result, ...current]);
       setSelectedId(result.id);
       setActiveView("overview");
@@ -127,49 +138,58 @@ function App() {
     }
   }
 
-  async function saveGeminiKey(event) {
+  async function saveProviderKey(event) {
     event.preventDefault();
     setSavingProvider(true);
     setProviderError("");
     setProviderMessage("");
     try {
-      const status = await window.nexroute.saveGeminiKey({
+      const status = await window.nexroute.saveProviderKey({
+        provider: selectedProvider,
         apiKey: apiKeyInput,
         consent: privacyAccepted,
       });
-      setProviderStatus(status);
+      setProviderStatuses((current) => ({ ...current, [selectedProvider]: status }));
       setApiKeyInput("");
       setPrivacyAccepted(false);
-      setProviderMessage("Gemini key saved. The connection is verified when you generate a roadmap.");
+      setProviderMessage(`${providerLabel} key saved. The connection is verified when you generate a roadmap.`);
     } catch (requestError) {
-      setProviderError(requestError.message ?? "Could not save the Gemini API key.");
+      setProviderError(requestError.message ?? `Could not save the ${providerLabel} API key.`);
     } finally {
       setSavingProvider(false);
     }
   }
 
-  async function removeGeminiKey() {
+  async function removeProviderKey() {
     setSavingProvider(true);
     setProviderError("");
     setProviderMessage("");
     try {
-      const status = await window.nexroute.removeGeminiKey();
-      setProviderStatus(status);
-      setProviderMessage("Gemini was disconnected. Saved roadmaps remain on this device.");
+      const status = await window.nexroute.removeProviderKey(selectedProvider);
+      setProviderStatuses((current) => ({ ...current, [selectedProvider]: status }));
+      setProviderMessage(`${providerLabel} was disconnected. Saved roadmaps remain on this device.`);
     } catch (requestError) {
-      setProviderError(requestError.message ?? "Could not remove the Gemini API key.");
+      setProviderError(requestError.message ?? `Could not remove the ${providerLabel} API key.`);
     } finally {
       setSavingProvider(false);
     }
   }
 
-  async function openGeminiKeyPage() {
+  async function openProviderKeyPage() {
     setProviderError("");
     try {
-      await window.nexroute.openGeminiKeyPage();
+      await window.nexroute.openProviderKeyPage(selectedProvider);
     } catch (requestError) {
-      setProviderError(requestError.message ?? "Could not open Google AI Studio.");
+      setProviderError(requestError.message ?? `Could not open the ${providerLabel} key page.`);
     }
+  }
+
+  function changeProvider(provider) {
+    setSelectedProvider(provider);
+    setApiKeyInput("");
+    setPrivacyAccepted(false);
+    setProviderError("");
+    setProviderMessage("");
   }
 
   function renderPlanner() {
@@ -177,9 +197,9 @@ function App() {
       <>
         <section className="hero">
           <div className="hero-copy">
-            <div className="eyebrow"><span className={`live-dot ${providerStatus.configured ? "" : "disconnected"}`} /> {providerStatus.configured ? "GEMINI KEY SAVED" : "GEMINI CONNECTION REQUIRED"}</div>
+            <div className="eyebrow"><span className={`live-dot ${providerStatus.configured ? "" : "disconnected"}`} /> {providerStatus.configured ? `${providerLabel.toUpperCase()} KEY SAVED` : `${providerLabel.toUpperCase()} CONNECTION REQUIRED`}</div>
             <h1>Build with a plan.<br /><span>Stay in control.</span></h1>
-            <p>Turn your brief into an actionable roadmap with Google Gemini. NexRoute stores plans locally and sends a brief only when you choose to generate one.</p>
+            <p>Turn your brief into an actionable roadmap with {providerLabel}. NexRoute stores plans locally and sends a brief only when you choose to generate one.</p>
             <div className="hero-meta"><span><Icon name="spark" size={14} /> AI-generated roadmaps</span><i /><span>Private local plan library</span></div>
           </div>
           <div className="hero-graphic" aria-hidden="true">
@@ -193,7 +213,7 @@ function App() {
         <section className="planner-card">
           <div className="section-heading">
             <div><div className="eyebrow muted-eyebrow">01 / PROJECT BRIEF</div><h2>What are you building?</h2></div>
-            <span className={`privacy-chip ${providerStatus.configured ? "remote" : ""}`}><span className="privacy-dot" /> {providerStatus.configured ? "Sent to Google only on submit" : "No provider connected"}</span>
+            <span className={`privacy-chip ${providerStatus.configured ? "remote" : ""}`}><span className="privacy-dot" /> {providerStatus.configured ? `Sent to ${providerLabel} only on submit` : "No provider connected"}</span>
           </div>
           <form onSubmit={createPlan}>
             <label className="sr-only" htmlFor="project-idea">Describe your project</label>
@@ -201,16 +221,21 @@ function App() {
             <div className="form-footer">
               <span className="character-count">{idea.length} / 4000</span>
               <div className="form-actions">
+                <label className="provider-select"><span>AI provider</span>
+                  <select value={selectedProvider} onChange={(event) => changeProvider(event.target.value)}>
+                    {Object.entries(providerOptions).map(([id, provider]) => <option key={id} value={id}>{provider.label}</option>)}
+                  </select>
+                </label>
                 <label className="deadline-select"><Icon name="clock" size={15} /><span>Target</span>
                   <select value={daysAvailable} onChange={(event) => setDaysAvailable(Number(event.target.value))}>
                     {[3, 5, 7, 10, 14, 21, 30].map((days) => <option key={days} value={days}>{days} days</option>)}
                   </select>
                 </label>
                 <button className="primary-button" disabled={loading || providerLoading || !providerStatus.configured || !idea.trim()} type="submit">
-                  {loading ? "Generating roadmap…" : "Generate with Gemini"} <Icon name="arrow" size={16} />
+                  {loading ? "Generating roadmap…" : `Generate with ${providerLabel}`} <Icon name="arrow" size={16} />
                 </button>
                 {!providerLoading && !providerStatus.configured && (
-                  <button className="secondary-button" onClick={() => setActiveView("settings")} type="button">Connect Gemini</button>
+                  <button className="secondary-button" onClick={() => setActiveView("settings")} type="button">Connect {providerLabel}</button>
                 )}
               </div>
             </div>
@@ -220,7 +245,7 @@ function App() {
 
         <section className="metrics-grid" aria-label="Workspace overview">
           <Metric label="SAVED ROADMAPS" value={plans.length} detail="Stored on this device" icon="route" />
-          <Metric label="AI PROVIDER" value={providerStatus.configured ? "Ready" : "Setup"} detail={providerStatus.configured ? "Google Gemini key saved" : "Connect Gemini in Settings"} icon="spark" />
+          <Metric label="AI PROVIDER" value={providerStatus.configured ? "Ready" : "Setup"} detail={providerStatus.configured ? `${providerLabel} key saved` : `Connect ${providerLabel} in Settings`} icon="spark" />
           <Metric label="CURRENT ROADMAP TASKS" value={selectedTaskCount} detail={selectedPlan ? selectedPlan.aiPlan.model : "Generate a roadmap to begin"} icon="check" />
         </section>
 
@@ -240,14 +265,16 @@ function App() {
           error={providerError}
           loading={providerLoading}
           message={providerMessage}
+          onProviderChange={changeProvider}
           onApiKeyInput={setApiKeyInput}
-          onOpenKeyPage={openGeminiKeyPage}
+          onOpenKeyPage={openProviderKeyPage}
           onPrivacyAccepted={setPrivacyAccepted}
-          onRemoveKey={removeGeminiKey}
-          onSaveKey={saveGeminiKey}
+          onRemoveKey={removeProviderKey}
+          onSaveKey={saveProviderKey}
           privacyAccepted={privacyAccepted}
+          provider={selectedProvider}
+          providerStatuses={providerStatuses}
           saving={savingProvider}
-          status={providerStatus}
         />
       );
     }
@@ -276,7 +303,7 @@ function App() {
       <main className="main-panel">
         <header className="topbar">
           <div className="breadcrumbs"><span>Workspace</span><span className="crumb-slash">/</span><strong>{navigation.find((item) => item.id === activeView)?.label ?? "Overview"}</strong></div>
-          <div className="topbar-right"><button className="theme-toggle" type="button" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>{theme === "dark" ? "☼ Light" : "☾ Dark"}</button><span className="provider-status"><span className={`live-dot ${providerStatus.configured ? "" : "disconnected"}`} /> {providerStatus.configured ? "Gemini key saved" : "Gemini not connected"}</span><span className="topbar-divider" /><span className="build-tag">v0.1.0</span></div>
+          <div className="topbar-right"><button className="theme-toggle" type="button" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>{theme === "dark" ? "☼ Light" : "☾ Dark"}</button><span className="provider-status"><span className={`live-dot ${providerStatus.configured ? "" : "disconnected"}`} /> {providerStatus.configured ? `${providerLabel} key saved` : `${providerLabel} not connected`}</span><span className="topbar-divider" /><span className="build-tag">v0.1.0</span></div>
         </header>
         <div className="content-area">
           {migrationNotice && <div className="migration-notice" role="status">{migrationNotice}</div>}
@@ -297,7 +324,7 @@ function GettingStarted({ onOpenSettings }) {
   return (
     <section className="empty-state">
       <div className="empty-mark"><Icon name="spark" size={20} /></div>
-      <div><h3>Your roadmap starts with a real brief</h3><p>Connect Gemini in Settings, describe the outcome you want, and generate an AI-written plan. No sample project data is preloaded.</p>
+      <div><h3>Your roadmap starts with a real brief</h3><p>Connect an AI provider in Settings, describe the outcome you want, and generate an AI-written plan. No sample project data is preloaded.</p>
         <button className="secondary-button empty-action" onClick={onOpenSettings} type="button">Open Settings <Icon name="arrow" size={14} /></button>
       </div>
     </section>
@@ -309,38 +336,54 @@ function SettingsView({
   error,
   loading,
   message,
+  onProviderChange,
   onApiKeyInput,
   onOpenKeyPage,
   onPrivacyAccepted,
   onRemoveKey,
   onSaveKey,
   privacyAccepted,
+  provider,
+  providerStatuses,
   saving,
-  status,
 }) {
+  const providerInfo = providerOptions[provider];
+  const status = providerStatuses[provider] ?? { configured: false };
+  const isGemini = provider === "gemini";
+
   return (
     <>
       <PageTitle
         eyebrow="WORKSPACE / SETTINGS"
-        title="Connect Google Gemini."
-        subtitle="NexRoute uses Gemini to generate actual project roadmaps. Provider quota dashboards and simulated execution are not included."
+        title="Connect an AI provider."
+        subtitle="Choose the provider NexRoute should use for your next roadmap. Every provider key is encrypted locally and used only when you submit a brief."
       />
       <section className="settings-card">
+        <label className="settings-provider-select">AI provider
+          <select value={provider} onChange={(event) => onProviderChange(event.target.value)}>
+            {Object.entries(providerOptions).map(([id, option]) => <option key={id} value={id}>{option.label}</option>)}
+          </select>
+        </label>
         <div className="settings-provider-heading">
-          <div className="provider-logo">G</div>
-          <div><strong>Google Gemini</strong><span>gemini-3.8-flash · API key integration</span></div>
+          <div className="provider-logo">{isGemini ? "G" : "M"}</div>
+          <div><strong>{providerInfo.label}</strong><span>{providerInfo.model} · API key integration</span></div>
           <span className={`connection-status ${status.configured ? "connected" : ""}`}>
             {loading ? "CHECKING" : status.configured ? "KEY SAVED" : "NOT CONNECTED"}
           </span>
         </div>
         <div className="settings-disclosure">
           <strong>Know what leaves your device</strong>
-          <p>When you generate a roadmap, NexRoute sends the project brief and deadline to Google. Google's free-tier prompts and responses may be used to improve its products, and free access or rate limits can change. To avoid charges, use an AI Studio project without billing enabled; NexRoute cannot enforce Google billing settings. Do not send passwords, secrets, or confidential information.</p>
+          <p>
+            {isGemini
+              ? "When you generate a roadmap, NexRoute sends the project brief and deadline to Google. Google's data-use and billing terms apply; NexRoute cannot enforce account billing settings."
+              : "When you generate a roadmap, NexRoute sends the project brief and deadline to Mistral. Mistral's data-use and billing terms apply; NexRoute cannot enforce account billing settings."}{" "}
+            Do not send passwords, secrets, or confidential information.
+          </p>
         </div>
         <form className="settings-form" onSubmit={onSaveKey}>
-          <label htmlFor="gemini-api-key">Gemini API key</label>
+          <label htmlFor="provider-api-key">{providerInfo.label} API key</label>
           <input
-            id="gemini-api-key"
+            id="provider-api-key"
             type="password"
             autoComplete="new-password"
             autoCapitalize="off"
@@ -348,7 +391,7 @@ function SettingsView({
             maxLength={512}
             value={apiKeyInput}
             onChange={(event) => onApiKeyInput(event.target.value)}
-            placeholder={status.configured ? "Enter a replacement key" : "Paste your API key"}
+            placeholder={status.configured ? `Enter a replacement ${providerInfo.label} key` : "Paste your API key"}
           />
           <div className="settings-key-actions">
             <button className="secondary-button" disabled={saving} onClick={onOpenKeyPage} type="button">
@@ -358,7 +401,7 @@ function SettingsView({
           </div>
           <label className="privacy-consent">
             <input type="checkbox" checked={privacyAccepted} onChange={(event) => onPrivacyAccepted(event.target.checked)} />
-            <span>I understand my project briefs will be sent to Google, and free-tier content may be used to improve Google's products.</span>
+            <span>I understand my project brief and deadline will be sent to {providerInfo.label}; that provider's data-use and billing terms apply.</span>
           </label>
           <div className="settings-actions">
             <button className="primary-button" disabled={saving || loading || !apiKeyInput.trim() || !privacyAccepted} type="submit">
@@ -383,7 +426,7 @@ function PlanResults({ plan }) {
         <span className="roadmap-deadline">Target: {plan.daysAvailable} days</span>
       </div>
       <AiRoadmap plan={plan.aiPlan} />
-      <p className="roadmap-disclaimer">Task-hour figures and priorities are estimates generated by Gemini, not guarantees. Review the scope before relying on them.</p>
+      <p className="roadmap-disclaimer">Task-hour figures and priorities are estimates generated by {plan.aiPlan.provider}, not guarantees. Review the scope before relying on them.</p>
     </section>
   );
 }
@@ -415,7 +458,7 @@ function AiRoadmap({ plan }) {
 function PlansView({ plans, onDelete, onSelect }) {
   return (
     <>
-      <PageTitle eyebrow="WORKSPACE / PROJECTS" title="Project plans" subtitle="Gemini-generated roadmaps are stored locally on this device." />
+      <PageTitle eyebrow="WORKSPACE / PROJECTS" title="Project plans" subtitle="AI-generated roadmaps are stored locally on this device." />
       {plans.length ? (
         <div className="panel saved-plans">
           {plans.map((plan) => (
@@ -430,7 +473,7 @@ function PlansView({ plans, onDelete, onSelect }) {
           ))}
         </div>
       ) : (
-        <div className="empty-state"><div className="empty-mark"><Icon name="route" size={20} /></div><div><h3>No saved roadmaps</h3><p>Generate a plan from the Overview. Only real Gemini responses are stored here.</p></div></div>
+        <div className="empty-state"><div className="empty-mark"><Icon name="route" size={20} /></div><div><h3>No saved roadmaps</h3><p>Generate a plan from the Overview. Only real AI provider responses are stored here.</p></div></div>
       )}
     </>
   );

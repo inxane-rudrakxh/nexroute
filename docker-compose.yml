@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nexroute
+      POSTGRES_USER: nexroute
+      POSTGRES_PASSWORD: local-development-only
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - nexroute-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexroute -d nexroute"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  nexroute-postgres:

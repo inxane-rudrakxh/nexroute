@@ -366,3 +366,84 @@ html[data-theme="light"] .orbit-node { border-color: #d1d9d1; color: #344036; ba
   .topbar-right { gap: 7px; }
   .theme-toggle { min-height: 30px; padding-inline: 8px; font-size: 12px; }
 }
+
+.account-loading { min-height: 100vh; display: flex; align-items: center; justify-content: center; gap: 10px; color: #a1a4a8; background: #08090a; font-size: 15px; }
+.auth-shell { min-height: 100vh; display: grid; place-items: center; padding: 28px; background: radial-gradient(ellipse at 50% 0%, #23302744, transparent 56%), #08090a; }
+.auth-card { width: min(440px, 100%); padding: 32px; border: 1px solid #252829; border-radius: 12px; background: linear-gradient(145deg, #111313, #0b0c0d); box-shadow: 0 30px 90px #0005; }
+.auth-brand { margin: 0 0 44px; }
+.auth-card h1 { margin: 13px 0 8px; font-size: 32px; letter-spacing: -1.3px; font-weight: 570; }
+.auth-intro { margin: 0; color: #9da2a0; font-size: 14px; line-height: 1.6; }
+.auth-form { display: grid; gap: 16px; margin-top: 24px; }
+.auth-form label, .tool-notes-label { display: grid; gap: 7px; color: #d3d6d4; font-size: 13px; }
+.auth-form input, .tool-notes-label textarea { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid #303435; border-radius: 6px; outline: none; color: #eff0ef; background: #090a0b; font-size: 14px; }
+.auth-form input:focus, .tool-notes-label textarea:focus { border-color: #687a6b; box-shadow: 0 0 0 3px #83e29a12; }
+.auth-form label > span { color: #818783; font-size: 11px; }
+.auth-submit { width: 100%; min-height: 42px; margin-top: 3px; }
+.auth-switch { display: block; width: 100%; margin-top: 17px; border: 0; color: #a9edb7; background: none; font-size: 13px; cursor: pointer; }
+.auth-footnote { margin: 22px 0 0; padding-top: 15px; border-top: 1px solid #242728; color: #838985; font-size: 11px; line-height: 1.6; }
+.tool-notice { margin-bottom: 18px; padding: 15px 17px; border: 1px solid #50462e; border-radius: 7px; background: #15130f; }
+.tool-notice strong { color: #e5d6b7; font-size: 14px; font-weight: 550; }
+.tool-notice p { margin: 6px 0 0; color: #b2a689; font-size: 13px; line-height: 1.6; }
+.tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.tool-card { min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 8px; background: linear-gradient(135deg, #0f1011, #0b0c0d); }
+.tool-card-heading { display: flex; align-items: center; gap: 11px; margin-bottom: 18px; }
+.tool-card-heading h2 { margin: 0 0 4px; font-size: 16px; font-weight: 550; }
+.tool-card-heading > div:nth-child(2) span { color: #929792; font-size: 12px; }
+.tool-card-heading .connection-status { font-size: 9px; }
+.role-picker { display: flex; flex-wrap: wrap; gap: 8px 13px; margin: 0 0 16px; padding: 12px; border: 1px solid #292d2c; border-radius: 6px; }
+.role-picker legend { padding: 0 5px; color: #b6bbb7; font-size: 12px; }
+.role-picker label { display: inline-flex; align-items: center; gap: 6px; color: #c1c6c2; font-size: 12px; text-transform: capitalize; }
+.role-picker input { accent-color: var(--green); }
+.tool-notes-label textarea { min-height: 74px; resize: vertical; font-size: 13px; }
+.tool-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 13px; }
+.tool-card-actions [role="status"] { color: var(--green); font-size: 12px; }
+.tool-profile-disclaimer { margin: 13px 0 0; color: #858b86; font-size: 11px; line-height: 1.55; }
+.account-settings-card { margin-bottom: 15px; }
+.account-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-top: 13px; }
+.account-settings-row > div { display: grid; gap: 5px; }
+.account-settings-row strong { font-size: 15px; font-weight: 550; }
+.account-settings-row span { color: #949a95; font-size: 13px; }
+.preference-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 15px; color: #d0d4d1; font-size: 14px; }
+.preference-row select { min-width: 170px; padding: 8px 10px; border: 1px solid #313637; border-radius: 5px; color: #e1e4e2; background: #101112; font: inherit; }
+.preference-form .settings-message { min-height: 17px; color: #9ce5a9; }
+.prompt-studio { margin-top: 15px; padding: 17px; border: 1px solid #303533; border-radius: 8px; background: #0c0e0d; }
+.prompt-studio-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.prompt-studio-heading h3 { margin: 6px 0; font-size: 16px; font-weight: 550; }
+.prompt-studio-heading p { max-width: 650px; margin: 0; color: #939994; font-size: 12px; line-height: 1.55; }
+.prompt-output { margin-top: 14px; padding-top: 14px; border-top: 1px solid #292e2b; }
+.prompt-output pre { max-height: 360px; overflow: auto; margin: 0 0 12px; padding: 14px; border: 1px solid #292d2b; border-radius: 5px; color: #d7dbd8; background: #080909; white-space: pre-wrap; font: 12px/1.65 var(--mono); }
+.prompt-output [role="status"] { margin-left: 10px; color: #a2d4a7; font-size: 12px; }
+html[data-theme="light"] .auth-shell { background: radial-gradient(ellipse at 50% 0%, #a8c6ad44, transparent 56%), #f4f6f4; }
+html[data-theme="light"] .auth-card,
+html[data-theme="light"] .tool-card { border-color: #dce2dc; color: #202820; background: linear-gradient(145deg, #fff, #f8faf8); }
+html[data-theme="light"] .auth-form input,
+html[data-theme="light"] .tool-notes-label textarea,
+html[data-theme="light"] .preference-row select { border-color: #d3dad3; color: #202820; background: #fff; }
+html[data-theme="light"] .auth-intro,
+html[data-theme="light"] .auth-footnote,
+html[data-theme="light"] .tool-card-heading > div:nth-child(2) span,
+html[data-theme="light"] .tool-profile-disclaimer,
+html[data-theme="light"] .account-settings-row span,
+html[data-theme="light"] .prompt-studio-heading p { color: #59645b; }
+html[data-theme="light"] .auth-card h1,
+html[data-theme="light"] .auth-form label,
+html[data-theme="light"] .tool-card-heading h2,
+html[data-theme="light"] .role-picker label,
+html[data-theme="light"] .preference-row { color: #202820; }
+html[data-theme="light"] .auth-footnote,
+html[data-theme="light"] .role-picker,
+html[data-theme="light"] .prompt-studio,
+html[data-theme="light"] .prompt-output { border-color: #dce2dc; }
+html[data-theme="light"] .prompt-output pre { border-color: #d3dad3; color: #202820; background: #f5f7f5; }
+html[data-theme="light"] .tool-notice { border-color: #e6d6ad; background: #fff9e9; }
+html[data-theme="light"] .tool-notice strong { color: #574414; }
+html[data-theme="light"] .tool-notice p { color: #675a37; }
+@media (max-width: 760px) {
+  .tool-grid { grid-template-columns: 1fr; }
+  .auth-card { padding: 25px 20px; }
+}
+@media (max-width: 560px) {
+  .prompt-studio-heading { align-items: flex-start; flex-direction: column; }
+  .preference-row { align-items: flex-start; flex-direction: column; gap: 7px; }
+  .preference-row select { width: 100%; }
+}

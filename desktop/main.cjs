@@ -1,24 +1,15 @@
-const { app, BrowserWindow, ipcMain, safeStorage, session, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, safeStorage, session } = require("electron");
 const { fileURLToPath, pathToFileURL } = require("node:url");
 const path = require("node:path");
-const { createPlanner } = require("./core.cjs");
-const { createGeminiPlanner } = require("./gemini.cjs");
-const { createMistralPlanner } = require("./mistral.cjs");
-const { createProviderKeyStore } = require("./secrets.cjs");
-
-const providerConfig = Object.freeze({
-  gemini: { label: "Gemini", keyPage: "https://aistudio.google.com/api-keys" },
-  mistral: { label: "Mistral", keyPage: "https://console.mistral.ai/api-keys/" },
-});
+const { createAccountClient } = require("./account.cjs");
 
 const isDevelopment = !app.isPackaged && Boolean(process.env.NEXROUTE_DEV_URL);
 const devUrl = isDevelopment ? new URL(process.env.NEXROUTE_DEV_URL) : null;
 const appHtmlPath = path.resolve(app.getAppPath(), "dist/index.html");
+const accountServiceUrl = process.env.NEXROUTE_API_URL ?? (isDevelopment ? "http://127.0.0.1:4174/" : undefined);
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 let mainWindow;
-let planner;
-let providerKeyStores;
-let aiPlanners;
+let accountClient;
 
 if (isDevelopment && (devUrl.origin !== "http://127.0.0.1:5173" || devUrl.pathname !== "/")) {
   throw new Error("NexRoute development renderer must use its local Vite origin.");
@@ -65,60 +56,70 @@ function assertTrustedSender(event) {
 }
 
 function registerHandlers() {
+  ipcMain.handle("account:signup", (event, credentials) => {
+    assertTrustedSender(event);
+    return accountClient.signUp(credentials);
+  });
+  ipcMain.handle("account:login", (event, credentials) => {
+    assertTrustedSender(event);
+    return accountClient.signIn(credentials);
+  });
+  ipcMain.handle("account:logout", (event) => {
+    assertTrustedSender(event);
+    return accountClient.signOut();
+  });
+  ipcMain.handle("account:delete", (event, password) => {
+    assertTrustedSender(event);
+    if (typeof password !== "string" || password.length > 128) {
+      throw new Error("Enter your password to delete this account.");
+    }
+    return accountClient.deleteAccount(password);
+  });
+  ipcMain.handle("account:current", (event) => {
+    assertTrustedSender(event);
+    return accountClient.getAccount();
+  });
   ipcMain.handle("plans:list", (event) => {
     assertTrustedSender(event);
-    return planner.getPlans();
+    return accountClient.getPlans();
   });
   ipcMain.handle("plans:create", (event, input) => {
     assertTrustedSender(event);
     if (!input || typeof input !== "object" || Array.isArray(input)) {
       throw new Error("Project brief is invalid.");
     }
-    if (typeof input.provider !== "string" || !Object.hasOwn(providerConfig, input.provider)) {
-      throw new Error("Choose a supported AI provider.");
-    }
-    return planner.createPlan(input.idea, input.daysAvailable, input.provider);
+    return accountClient.createPlan(input);
   });
   ipcMain.handle("plans:delete", (event, planId) => {
     assertTrustedSender(event);
-    return planner.deletePlan(planId);
+    return accountClient.deletePlan(planId);
   });
-  ipcMain.handle("providers:status", async (event) => {
+  ipcMain.handle("tools:catalog", (event) => {
     assertTrustedSender(event);
-    const statuses = {};
-    for (const [provider, store] of Object.entries(providerKeyStores)) {
-      statuses[provider] = { configured: Boolean(await store.get()) };
-    }
-    return statuses;
+    return accountClient.getToolCatalog();
   });
-  ipcMain.handle("providers:key-save", (event, input) => {
+  ipcMain.handle("tools:profiles", (event) => {
     assertTrustedSender(event);
-    if (
-      !input ||
-      typeof input !== "object" ||
-      Array.isArray(input) ||
-      input.consent !== true ||
-      typeof input.provider !== "string" ||
-      !Object.hasOwn(providerConfig, input.provider)
-    ) {
-      throw new Error("Choose a supported provider and accept its data-use notice before saving a key.");
-    }
-    return providerKeyStores[input.provider].save(input.apiKey).then(() => ({ configured: true }));
+    return accountClient.getToolProfiles();
   });
-  ipcMain.handle("providers:key-remove", async (event, provider) => {
+  ipcMain.handle("tools:profile-save", (event, input) => {
     assertTrustedSender(event);
-    if (typeof provider !== "string" || !Object.hasOwn(providerConfig, provider)) {
-      throw new Error("Choose a supported AI provider.");
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      throw new Error("Tool profile is invalid.");
     }
-    await providerKeyStores[provider].remove();
-    return { configured: false };
+    return accountClient.saveToolProfile(input.toolId, input.profile);
   });
-  ipcMain.handle("providers:open-key-page", (event, provider) => {
+  ipcMain.handle("tools:profile-delete", (event, toolId) => {
     assertTrustedSender(event);
-    if (typeof provider !== "string" || !Object.hasOwn(providerConfig, provider)) {
-      throw new Error("Choose a supported AI provider.");
-    }
-    return shell.openExternal(providerConfig[provider].keyPage);
+    return accountClient.deleteToolProfile(toolId);
+  });
+  ipcMain.handle("settings:get", (event) => {
+    assertTrustedSender(event);
+    return accountClient.getSettings();
+  });
+  ipcMain.handle("settings:save", (event, preferences) => {
+    assertTrustedSender(event);
+    return accountClient.saveSettings(preferences);
   });
 }
 
@@ -166,26 +167,11 @@ app.whenReady().then(() => {
     callback(false);
   });
 
-  const userDataPath = app.getPath("userData");
-  providerKeyStores = {
-    gemini: createProviderKeyStore({
-      safeStorage,
-      storePath: path.join(userDataPath, "gemini-api-key.json"),
-      providerName: "Gemini",
-    }),
-    mistral: createProviderKeyStore({
-      safeStorage,
-      storePath: path.join(userDataPath, "mistral-api-key.json"),
-      providerName: "Mistral",
-    }),
-  };
-  aiPlanners = {
-    gemini: createGeminiPlanner({ getApiKey: () => providerKeyStores.gemini.get() }),
-    mistral: createMistralPlanner({ getApiKey: () => providerKeyStores.mistral.get() }),
-  };
-  planner = createPlanner({
-    storePath: path.join(app.getPath("userData"), "plans.json"),
-    aiGenerator: (idea, daysAvailable, provider) => aiPlanners[provider](idea, daysAvailable),
+  accountClient = createAccountClient({
+    safeStorage,
+    sessionPath: path.join(app.getPath("userData"), "account-session.json"),
+    baseUrl: accountServiceUrl,
+    allowInsecureLocalhost: isDevelopment,
   });
   registerHandlers();
   createMainWindow();

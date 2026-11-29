@@ -1,84 +1,42 @@
 # NexRoute
 
-NexRoute is a local-first desktop app that turns a project brief into a structured roadmap using Google Gemini or Mistral AI. It stores generated plans and separately encrypted provider API keys on the user's device. NexRoute does not execute tasks, estimate provider quotas, or simulate usage.
+NexRoute combines AI-generated project roadmaps with tool-aware planning. The desktop app uses a NexRoute account service, stores account-scoped roadmaps and preferences in PostgreSQL, and lets users describe how they prefer to use Kiro, Codex, Antigravity, and Cursor.
 
-## Run the desktop app
+## Current integration limits
 
-Requirements:
+- NexRoute AI calls are made by the backend using a service-operator key. The desktop app has no provider API-key settings.
+- The four My Tools entries are currently **user-declared preference profiles**, not account connections. They do not read vendor logins, subscriptions, quotas, usage, or activity. Recommendations identify the user's stated role preferences only.
+- Direct account integrations will be added only where a vendor provides an authorized, documented API. NexRoute does not scrape signed-in pages or reuse desktop/browser session credentials.
+- The master and per-task prompts are generated from the saved roadmap and tool preferences. They are copied for use elsewhere; NexRoute does not execute work in those tools.
+- Local development permits unverified sign-up. The production backend refuses registration until an email-verification flow is configured.
 
-- Node.js 22 LTS and npm
+## Local development
+
+Requirements: Node.js 22, npm, and Docker Compose.
 
 ```sh
 npm ci
+cp .env.example .env
+npm run db:up
 npm run dev
 ```
 
-The development launcher starts Vite and the Electron desktop shell. The renderer uses a narrow Electron IPC bridge for plan and credential operations.
+The dev launcher starts PostgreSQL-backed NexRoute API, Vite, and Electron. The database is bound to `127.0.0.1:54329` and its data persists in the `nexroute-postgres` Docker volume. Stop the database container with `npm run db:down`; this retains the volume.
 
-## Generate a roadmap
+To enable roadmap generation locally, set `NEXROUTE_AI_PROVIDER` and the matching `GEMINI_API_KEY` or `MISTRAL_API_KEY` in the backend operator's `.env`. These are service credentials, never end-user settings. If no backend provider is configured, account and tool-profile features still work, while generation returns an explicit service-not-configured error. Never commit `.env`.
 
-1. Create a key with [Google AI Studio](https://aistudio.google.com/api-keys) or the [Mistral console](https://console.mistral.ai/api-keys/).
-2. Open **Settings** in NexRoute, choose the matching provider, review the data-use notice, paste its key, and accept the notice.
-3. Choose that configured provider on the Overview page, enter a project brief and target deadline, then generate the roadmap.
+The API listens on `127.0.0.1:4174` by default. A remote deployment must use PostgreSQL, HTTPS terminated by a trusted reverse proxy, a shared production rate limiter, managed database credentials, backups, email verification, and a configured `NEXROUTE_API_URL` in the desktop build/runtime environment. No hosted NexRoute service is configured by this repository yet.
 
-NexRoute sends the brief and deadline only to the provider you select when you generate a plan. API keys remain in the Electron main process and are encrypted using the operating system's credential store. Remove a provider key in Settings to prevent future requests; saved plans remain local.
+## Accounts and data
 
-Provider model access, data-use terms, rate limits, and pricing are controlled by Google or Mistral and may change. NexRoute cannot enforce account billing settings. Do not send secrets or confidential briefs.
+- Passwords are stored as salted scrypt hashes. Session bearer tokens are stored as SHA-256 hashes in PostgreSQL and encrypted in Electron's operating-system credential store on the client.
+- Sign-up requires a 12-character password. The development API uses process-local IP rate limiting; production needs a shared rate limiter before public deployment.
+- Roadmaps, tool profiles, and planning preferences are separated by authenticated user ID. Account deletion re-authenticates with the user's password and cascades through their stored records.
+- Project briefs are sent to the NexRoute backend only when the user requests generation, then forwarded to the configured AI provider. Do not submit secrets or confidential briefs.
+- Appearance preferences stay on the device. AI planning depth and priority are stored with the NexRoute account.
+- The API accepts bearer tokens only; it does not enable browser CORS or cookie-based authentication. The Electron main process owns the session token and the renderer can call only the narrow preload methods.
 
-NexRoute does not currently retrieve provider quotas or account-wide usage. It intentionally displays no quota balances, usage percentages, reset schedules, token forecasts, or simulated execution results.
-
-## Landing page
-
-The public product site is separate from the desktop renderer:
-
-```sh
-npm run site:dev
-npm run site:build
-```
-
-Preview it at `http://127.0.0.1:4173`. To link its download cards to the latest release assets:
-
-```sh
-VITE_GITHUB_REPOSITORY=OWNER/REPOSITORY npm run site:build
-```
-
-The GitHub Pages workflow supplies the current repository automatically. Download buttons link directly to the Windows installer, Linux AppImage, and Intel or Apple Silicon macOS DMG attached to the latest GitHub Release.
-
-## Desktop builds
-
-Build the current host's app directory or installer:
-
-```sh
-npm run package:dir
-npm run package
-```
-
-Native release targets are built on matching GitHub-hosted runners when a `v*` tag is pushed:
-
-| Platform | Package |
-|---|---|
-| Linux x64 | AppImage |
-| Windows x64 | NSIS installer |
-| macOS Intel x64 | DMG |
-| macOS Apple Silicon arm64 | DMG |
-
-The release workflow uploads installers, publishes SHA-256 checksums, and creates a GitHub Release. Builds are unsigned until signing credentials are configured. Windows SmartScreen and macOS Gatekeeper may warn or block installation. Configure these repository Actions secrets before distributing broadly:
-
-- Windows code-signing certificate: `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD`
-- Apple Developer ID certificate: `CSC_LINK` and `CSC_KEY_PASSWORD`
-- Apple notarization: `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID`
-
-## Local data and security
-
-- The desktop app does not expose a local TCP service.
-- The renderer runs with Node integration disabled, context isolation and Chromium sandbox enabled, and a restrictive Content Security Policy.
-- The preload exposes narrow plan and provider-credential IPC methods. The main process validates the requesting frame and makes requests to fixed HTTPS endpoints.
-- Plans are stored in the user's application data directory. Writes use a same-directory temporary file, restrictive permissions where supported, atomic rename, schema validation, and a 200-plan cap.
-- Gemini and Mistral keys are encrypted in separate files with Electron `safeStorage`; Linux requires GNOME Keyring/Secret Service or KWallet. Keys are never returned to the renderer or written to plan files.
-- Upgrading from an earlier prototype preserves valid Gemini-generated roadmaps and removes demo-only quota plans and reports.
-- No analytics, cloud sync, task execution, or automatic updater is included.
-
-## Tests and checks
+## Build and verification
 
 ```sh
 npm test
@@ -87,4 +45,13 @@ npm run site:build
 npm audit
 ```
 
-Tests cover roadmap validation, concurrent local writes, deletion, legacy-data migration, Gemini and Mistral response handling, encrypted provider credential storage, and damaged or oversized local data.
+PostgreSQL integration tests run when `NEXROUTE_TEST_DATABASE_URL` is set. CI starts a dedicated PostgreSQL service for those tests.
+
+The public landing page remains a separate static site:
+
+```sh
+npm run site:dev
+npm run site:build
+```
+
+Cross-platform desktop packaging remains configured for Linux AppImage, Windows NSIS, and macOS DMG builds. Do not publish a new installer until the production NexRoute API URL and verified account-registration flow are configured.

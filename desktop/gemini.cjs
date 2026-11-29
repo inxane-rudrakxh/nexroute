@@ -97,9 +97,25 @@ function createGeminiPlanner({ getApiKey, fetchImpl = globalThis.fetch }) {
     throw new TypeError("Gemini planner requires an API-key provider and fetch implementation.");
   }
 
-  return async function generateAiPlan(idea, daysAvailable) {
+  return async function generateAiPlan(idea, daysAvailable, preferences = {}) {
     const apiKey = await getApiKey();
     if (!apiKey) throw new Error("Connect a Gemini API key in Settings to generate an AI plan.");
+    const detailLevel = ["concise", "balanced", "deep"].includes(preferences.detailLevel)
+      ? preferences.detailLevel
+      : "balanced";
+    const planningMode = ["balanced", "quality", "time"].includes(preferences.planningMode)
+      ? preferences.planningMode
+      : "balanced";
+    const detailInstruction = {
+      concise: "Keep task descriptions brief and focus on essential milestones.",
+      balanced: "Give each task enough detail to be actionable without unnecessary elaboration.",
+      deep: "Include concrete implementation steps, dependencies, and completion checks in each task description.",
+    }[detailLevel];
+    const priorityInstruction = {
+      balanced: "Balance scope, quality, and delivery time.",
+      quality: "Prioritize robust quality and verification over the shortest schedule.",
+      time: "Prioritize a small, deliverable scope that fits the deadline.",
+    }[planningMode];
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -127,7 +143,7 @@ function createGeminiPlanner({ getApiKey, fetchImpl = globalThis.fetch }) {
               role: "user",
               parts: [
                 {
-                  text: `Project brief:\n${idea}\n\nTarget deadline: ${daysAvailable} days. Keep the scope realistic for this deadline; explain any assumptions in the summary.`,
+                  text: `Project brief:\n${idea}\n\nTarget deadline: ${daysAvailable} days.\nPlan depth: ${detailLevel}. ${detailInstruction}\nPlanning priority: ${planningMode}. ${priorityInstruction}\nKeep the scope realistic for the deadline and explain assumptions in the summary.`,
                 },
               ],
             },

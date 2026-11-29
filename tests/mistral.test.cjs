@@ -32,7 +32,10 @@ test("sends a structured Mistral request without putting its key in the URL", as
     },
   });
 
-  const result = await generate("Build a music discovery app", 7);
+  const result = await generate("Build a music discovery app", 7, {
+    detailLevel: "concise",
+    planningMode: "time",
+  });
   const requestBody = JSON.parse(requestOptions.body);
 
   assert.equal(requestUrl, "https://api.mistral.ai/v1/chat/completions");
@@ -41,6 +44,8 @@ test("sends a structured Mistral request without putting its key in the URL", as
   assert.equal(requestBody.model, MODEL);
   assert.deepEqual(requestBody.response_format, { type: "json_object" });
   assert.match(requestBody.messages[1].content, /Target deadline: 7 days/);
+  assert.match(requestBody.messages[1].content, /Plan depth: concise/);
+  assert.match(requestBody.messages[1].content, /Planning priority: time/);
   assert.equal(result.provider, "Mistral AI");
   assert.equal(result.tasks.length, 3);
 });

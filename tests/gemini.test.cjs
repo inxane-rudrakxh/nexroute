@@ -32,7 +32,10 @@ test("sends a structured Gemini request without putting the API key in the URL",
     },
   });
 
-  const result = await generate("Build a personal finance tracker.", 7);
+  const result = await generate("Build a personal finance tracker.", 7, {
+    detailLevel: "deep",
+    planningMode: "quality",
+  });
   const requestBody = JSON.parse(requestOptions.body);
 
   assert.equal(result.model, MODEL);
@@ -41,6 +44,8 @@ test("sends a structured Gemini request without putting the API key in the URL",
   assert.equal(requestUrl.includes("AIza-test-secret-key"), false);
   assert.equal(requestBody.generationConfig.responseMimeType, "application/json");
   assert.match(requestBody.contents[0].parts[0].text, /Target deadline: 7 days/);
+  assert.match(requestBody.contents[0].parts[0].text, /Plan depth: deep/);
+  assert.match(requestBody.contents[0].parts[0].text, /Planning priority: quality/);
 });
 
 test("rejects unsafe or incomplete Gemini output", async () => {
